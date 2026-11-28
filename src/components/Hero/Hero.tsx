@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { animate, motion } from "framer-motion";
 import {
   SiReact,
   SiNextdotjs,
@@ -27,10 +27,17 @@ const stack = [
   { name: "Vercel", Icon: SiVercel },
 ] as const;
 
+// framer-motion instead of scrollIntoView({ behavior: "smooth" }):
+// browsers skip smooth scrolling when OS animations are turned off.
 function scrollToAbout() {
-  document.getElementById("about")?.scrollIntoView({
-    behavior: "smooth",
-    block: "start",
+  const about = document.getElementById("about");
+  if (!about) return;
+  const offset = parseFloat(getComputedStyle(about).scrollMarginTop) || 0;
+  const target = about.getBoundingClientRect().top + window.scrollY - offset;
+  animate(window.scrollY, target, {
+    duration: 0.8,
+    ease: "easeInOut",
+    onUpdate: (y) => window.scrollTo(0, y),
   });
 }
 

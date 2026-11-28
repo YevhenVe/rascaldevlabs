@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Button from "@/components/Button/Button";
 import {
@@ -9,15 +9,60 @@ import {
 } from "@/lib/contact";
 import styles from "./ContactForm.module.scss";
 
-type Status = "idle" | "submitting" | "success" | "error";
+type Status = "idle" | "submitting" | "success" | "error" | "invalid";
+
+/** Humans need more than this to fill the form (ms). */
+const MIN_FILL_TIME = 3000;
+const NAME_RE = /^[\p{L}][\p{L}' .-]{1,39}$/u;
+/** 5+ letters with no vowel (Latin/Cyrillic) — keyboard mash like "xkqtpz". */
+const NO_VOWEL_WORD_RE = /(?:^|[^\p{L}])[^\P{L}aeiouyаеёиоуыэюяіїє]{5,}(?:$|[^\p{L}])/iu;
+
+/** Cheap content checks for random-string spam. */
+function looksLikeSpam(name: string, subject: string, message: string) {
+  return (
+    !NAME_RE.test(name) ||
+    // more than one inner capital: "vBWJFbOrd" (but "McDonald" is fine)
+    (name.match(/\p{Ll}\p{Lu}/gu)?.length ?? 0) > 1 ||
+    NO_VOWEL_WORD_RE.test(`${name} ${subject}`) ||
+    message.length < 15 ||
+    !/\s/.test(message) ||
+    (message.match(/https?:\/\//g)?.length ?? 0) > 2
+  );
+}
 
 export default function ContactForm() {
   const [status, setStatus] = useState<Status>("idle");
+  const [consent, setConsent] = useState(false);
+  const openedAt = useRef(0);
+
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    const field = (key: string) => String(data.get(key) ?? "").trim();
+
+    // Bots: honeypot filled or submitted too fast → pretend it worked.
+    if (field("website") || Date.now() - openedAt.current < MIN_FILL_TIME) {
+      setStatus("success");
+      form.reset();
+      setConsent(false);
+      return;
+    }
+
+    if (
+      looksLikeSpam(
+        `${field("firstName")} ${field("lastName")}`,
+        field("subject"),
+        field("message"),
+      )
+    ) {
+      setStatus("invalid");
+      return;
+    }
 
     const body = new URLSearchParams();
     body.append(
@@ -55,6 +100,7 @@ export default function ContactForm() {
       // no-cors → opaque response; treat as success if request completed
       setStatus("success");
       form.reset();
+      setConsent(false);
     } catch {
       setStatus("error");
     }
@@ -140,20 +186,50 @@ export default function ContactForm() {
         />
       </label>
 
+      {/* Honeypot: hidden from people, bots fill it in */}
+      <input
+        className={styles.honeypot}
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden
+      />
+
+      <label className={styles.consent}>
+        <input
+          className={styles.consentInput}
+          type="checkbox"
+          name="consent"
+          required
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+          disabled={status === "submitting"}
+        />
+        <span className={styles.consentBox} aria-hidden />
+        <span>
+          I agree to the processing of my data as described in the{" "}
+          <Link href="/privacy">Privacy Policy</Link>.
+        </span>
+      </label>
+
       {status === "error" && (
         <p className={styles.error} role="alert">
           Something went wrong. Please try again in a moment.
         </p>
       )}
 
-      <Button type="submit" disabled={status === "submitting"}>
+      {status === "invalid" && (
+        <p className={styles.error} role="alert">
+          Please use your real name and write a short message (a sentence or
+          two).
+        </p>
+      )}
+
+      <Button type="submit" disabled={!consent || status === "submitting"}>
         {status === "submitting" ? "Sending…" : "Send message"}
       </Button>
 
-      <p className={styles.notice}>
-        By sending this form you agree to the processing of your data as
-        described in our <Link href="/privacy">Privacy Policy</Link>.
-      </p>
     </form>
   );
 }

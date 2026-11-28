@@ -101,11 +101,23 @@
   color: var(--color-text-muted);
 }
 
-.notice {
-  margin: 0;
-  font-size: 0.8rem;
+.honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.consent {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  font-size: 0.85rem;
   line-height: 1.5;
   color: var(--color-text-muted);
+  cursor: pointer;
 
   a {
     color: inherit;
@@ -115,5 +127,50 @@
     &:hover {
       color: var(--color-text);
     }
+  }
+}
+
+// Native checkbox stays in the DOM (keyboard, required, screen readers),
+// only visually replaced by .consentBox
+.consentInput {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.consentBox {
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.1rem;
+  border: 1px solid var(--color-card-border);
+  border-radius: 6px;
+  background: rgba(var(--color-outline-rgb), 0.04) center / 0.8rem no-repeat;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  .consent:hover & {
+    border-color: rgba(201, 125, 74, 0.35);
+  }
+
+  .consentInput:focus-visible + & {
+    border-color: $color-accent;
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+  }
+
+  .consentInput:checked + & {
+    border-color: $color-accent;
+    background-color: $color-accent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  }
+
+  .consentInput:disabled + & {
+    opacity: 0.5;
   }
 }
